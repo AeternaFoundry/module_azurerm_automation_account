@@ -57,6 +57,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.automation_accounts : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.automation_accounts : (
         length(v.resource_group_name) <= 90
       )
     ])
@@ -92,7 +100,7 @@ EOT
         contains(["Basic", "Free"], v.sku_name)
       )
     ])
-    error_message = "must be one of: Basic, Free"
+    error_message = "must be one of: \"Basic\", \"Free\""
   }
   validation {
     condition = alltrue([
@@ -100,7 +108,23 @@ EOT
         v.identity == null || (contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
+    error_message = "must be one of: \"UserAssigned\", \"SystemAssigned\", \"SystemAssigned, UserAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.automation_accounts : (
+        v.identity == null || (v.identity.identity_ids == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))])))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.automation_accounts : (
+        v.encryption == null || alltrue([for item in v.encryption : (item.user_assigned_identity_id == null || (can(regex("^(/[^/]+/[^/]+)+$", item.user_assigned_identity_id))))])
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -110,6 +134,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 10 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 5 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
